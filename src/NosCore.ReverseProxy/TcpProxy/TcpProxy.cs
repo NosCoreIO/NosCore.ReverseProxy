@@ -112,7 +112,7 @@ namespace NosCore.ReverseProxy.TcpProxy
 
         public Task Start(CancellationToken stoppingToken)
         {
-            return Task.WhenAll((_configuration.Channels ?? []).Select(s => StartChannelAsync(stoppingToken, s)));
+            return Task.WhenAll((_configuration.Channels ?? throw new InvalidOperationException("The proxy configuration lists no channel.")).Select(s => StartChannelAsync(stoppingToken, s)));
         }
     }
 }
