@@ -119,6 +119,25 @@ namespace NosCore.ReverseProxy.Tests
         }
 
         [TestMethod]
+        [DataRow(ServerType.LoginServer)]
+        [DataRow(ServerType.WorldServer)]
+        public async Task AServerNameThatDoesNotResolveClosesThePlayerConnection(ServerType type)
+        {
+            var configuration = Configuration(type);
+            var channel = configuration.Channels![0];
+            channel.RemoteHost = "server.invalid";
+            var proxy = CreateProxy(configuration, UnreachableServer().Object);
+            var (accepted, player) = await ConnectPairAsync();
+            using var _ = player;
+
+            await proxy.HandleClientAsync(CancellationToken.None, accepted, channel);
+
+            using var received = new System.IO.MemoryStream();
+            await player.GetStream().CopyToAsync(received).WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.AreEqual(type == ServerType.LoginServer, received.Length > 0);
+        }
+
+        [TestMethod]
         public async Task TrafficIsForwardedBothWays()
         {
             var configuration = Configuration(ServerType.WorldServer);

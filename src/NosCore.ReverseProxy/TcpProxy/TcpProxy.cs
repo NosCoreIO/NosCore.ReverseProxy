@@ -50,11 +50,11 @@ namespace NosCore.ReverseProxy.TcpProxy
         internal async Task HandleClientAsync(CancellationToken stoppingToken, System.Net.Sockets.TcpClient remoteClient, ChannelConfiguration channelConfiguration)
         {
             _logger.LogTrace(_logLanguage[LogLanguageKey.PACKET_RECEIVED], remoteClient.Client.RemoteEndPoint);
-            var ip = (await Dns.GetHostAddressesAsync(channelConfiguration.RemoteHost ?? string.Empty)).First();
             remoteClient.NoDelay = true;
             using var client = _tcpClientFactory.CreateTcpClient();
             try
             {
+                var ip = (await Dns.GetHostAddressesAsync(channelConfiguration.RemoteHost ?? string.Empty, stoppingToken)).First();
                 var connect = client.ConnectAsync(ip, channelConfiguration.RemotePort);
                 await (_configuration.Timeout > 0
                     ? connect.WaitAsync(TimeSpan.FromMilliseconds(_configuration.Timeout), stoppingToken)
@@ -69,13 +69,17 @@ namespace NosCore.ReverseProxy.TcpProxy
                 client.Close();
                 remoteClient.Client.Close();
             }
-            catch(Exception ex)
+            catch (Exception ex)
             {
                 if (channelConfiguration.ServerType == ServerType.LoginServer)
                 {
                     await remoteClient.Client.SendAsync(_packet, SocketFlags.None);
                     await Task.Delay(1000, stoppingToken);//this prevent sending close too fast
                     _logger.LogWarning(ex, _logLanguage[LogLanguageKey.MAINTENANCE_PACKET_SENT], remoteClient.Client.RemoteEndPoint);
+                }
+                else
+                {
+                    _logger.LogError(ex, _logLanguage[LogLanguageKey.ERROR]);
                 }
             }
             finally
